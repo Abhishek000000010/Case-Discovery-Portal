@@ -1,4 +1,4 @@
-from typing import List, Optional, Dict, Any
+from typing import List, Optional, Dict, Any, Literal
 from fastapi import APIRouter, HTTPException, Query
 from backend.app.models.case_models import (
     CaseModel,
@@ -33,8 +33,8 @@ def list_cases(
     crime_domain: Optional[str] = None,
     weapon: Optional[str] = None,
     status: Optional[str] = None,
-    sort_by: str = Query("case_id", enum=["case_id", "incident_date", "police_deployed", "closure_duration_days"]),
-    sort_order: str = Query("asc", enum=["asc", "desc"]),
+    sort_by: Literal["case_id", "incident_date", "police_deployed", "closure_duration_days"] = Query("case_id"),
+    sort_order: Literal["asc", "desc"] = Query("asc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
 ):
