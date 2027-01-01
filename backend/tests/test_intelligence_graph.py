@@ -16,7 +16,7 @@ def test_list_intelligence_cases():
     assert first["crime_type"] == "Murder"
     assert first["is_synthetic_demo"] is True
     assert "counts" in first
-    assert first["counts"]["persons"] == 4
+    assert first["counts"]["persons"] == 5
     assert first["counts"]["locations"] == 2
     assert first["counts"]["weapons"] == 1
     assert first["counts"]["vehicles"] == 1

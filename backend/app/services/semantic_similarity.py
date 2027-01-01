@@ -48,11 +48,11 @@ class SemanticSimilarityService(BaseSemanticSimilarityService):
         return normalize_text(text)
 
     def fit_corpus(self, cases: List[CaseModel]):
-        self.case_texts = {c.case_id: self._build_case_document(c) for c in cases}
-        case_ids = list(self.case_texts.keys())
+        import gc
+        case_ids = [c.case_id for c in cases]
         self.case_id_to_idx = {cid: idx for idx, cid in enumerate(case_ids)}
 
-        documents = [self.case_texts[cid] for cid in case_ids]
+        documents = [self._build_case_document(c) for c in cases]
 
         self.vectorizer = TfidfVectorizer(
             stop_words="english",
@@ -63,6 +63,8 @@ class SemanticSimilarityService(BaseSemanticSimilarityService):
         )
         self.tfidf_matrix = self.vectorizer.fit_transform(documents)
         self.feature_names = self.vectorizer.get_feature_names_out()
+        del documents
+        gc.collect()
 
     def compute_similarity(self, case_a_id: str, case_b_id: str) -> Tuple[float, List[str]]:
         if self.tfidf_matrix is None or case_a_id not in self.case_id_to_idx or case_b_id not in self.case_id_to_idx:

@@ -12,6 +12,8 @@ import {
   Layers,
   ShieldCheck,
   AlertTriangle,
+  Bot,
+  Sparkles,
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer,
@@ -145,6 +147,94 @@ export const Dashboard: React.FC<DashboardProps> = ({ onSelectCase, onNavigate }
           borderRadius: '16px',
         }}>
           Decision-Support & Relationship Discovery
+        </div>
+      </div>
+
+      {/* AI Investigation Assistant Feature Banner */}
+      <div style={{
+        background: 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+        color: '#ffffff',
+        borderRadius: '12px',
+        padding: '20px 24px',
+        marginBottom: '24px',
+        boxShadow: '0 4px 12px rgba(2, 132, 199, 0.25)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
+        gap: '16px',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{
+            width: '48px',
+            height: '48px',
+            borderRadius: '10px',
+            backgroundColor: 'rgba(255, 255, 255, 0.2)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+          }}>
+            <Bot size={28} color="#ffffff" />
+          </div>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: '#ffffff' }}>
+                Case Investigation AI Assistant
+              </h2>
+              <span style={{
+                fontSize: '10px',
+                fontWeight: 700,
+                backgroundColor: 'rgba(255,255,255,0.25)',
+                padding: '2px 8px',
+                borderRadius: '12px',
+                letterSpacing: '0.5px',
+              }}>
+                Grounded • No Hallucination • Offline Ollama Fallback
+              </span>
+            </div>
+            <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#e0f2fe', maxWidth: '750px', lineHeight: 1.4 }}>
+              Open any case dossier to explore suspects, victims, weapons, timeline, and evidence graph — and interrogate the case directly with the Case Investigation AI Assistant.
+            </p>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <button
+            onClick={() => onSelectCase('DETAIL-CASE-001')}
+            style={{
+              backgroundColor: '#ffffff',
+              color: '#0284c7',
+              border: 'none',
+              borderRadius: '8px',
+              padding: '10px 18px',
+              fontSize: '13px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
+            }}
+          >
+            <span>Ask AI: DETAIL-CASE-001</span>
+            <ArrowRight size={14} />
+          </button>
+          <button
+            onClick={() => onNavigate('cases')}
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.15)',
+              color: '#ffffff',
+              border: '1px solid rgba(255, 255, 255, 0.4)',
+              borderRadius: '8px',
+              padding: '10px 16px',
+              fontSize: '13px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Browse All Cases
+          </button>
         </div>
       </div>
 

@@ -54,3 +54,12 @@ logs/
 Thumbs.db
 *.swp
 *.swo
+
+# Secrets & environment
+.env
+
+# Heavy local datasets & test files (PDFs served via AWS Open Data / Cloudinary)
+data/real/pdfs/
+data/real/extracted_text/
+data/real/metadata/
+test.pdf

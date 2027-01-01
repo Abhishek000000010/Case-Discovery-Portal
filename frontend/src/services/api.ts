@@ -197,3 +197,93 @@ export async function fetchCaseIntelligenceGraph(
   if (!res.ok) throw new Error(`Failed to load intelligence graph for case ${caseId}`);
   return res.json();
 }
+
+// ---------------------------------------------------------------------------
+// CASE INVESTIGATION ASSISTANT CHATBOT API
+// ---------------------------------------------------------------------------
+
+import { ValidatedChatbotResponse, ChatbotConfig } from '../types/chatbot';
+
+export async function askCaseChatbot(
+  caseId: string,
+  question: string,
+  sessionId?: string,
+  conversationHistory?: Array<{ role: string; content: string }>,
+  mode?: 'instant' | 'ollama' | 'cloud' | 'auto'
+): Promise<ValidatedChatbotResponse> {
+  const res = await fetch(`${API_BASE}/chatbot/ask`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      case_id: caseId,
+      question,
+      session_id: sessionId,
+      conversation_history: conversationHistory || [],
+      mode: mode || 'auto',
+    }),
+  });
+  if (!res.ok) {
+    const errorText = await res.text();
+    throw new Error(`Chatbot error (${res.status}): ${errorText}`);
+  }
+  return res.json();
+}
+
+export async function fetchSuggestedQuestions(caseId: string): Promise<string[]> {
+  const res = await fetch(`${API_BASE}/chatbot/suggested-questions/${encodeURIComponent(caseId)}`);
+  if (!res.ok) return [
+    "Summarize this case",
+    "Who is involved?",
+    "Show the timeline",
+    "What evidence exists?",
+    "Why is this case connected to other cases?",
+    "What are the strongest relationships?",
+  ];
+  return res.json();
+}
+
+export async function fetchChatbotConfig(): Promise<ChatbotConfig> {
+  const res = await fetch(`${API_BASE}/chatbot/config`);
+  if (!res.ok) throw new Error('Failed to retrieve chatbot configuration');
+  return res.json();
+}
+
+export async function updateChatbotConfig(updates: Partial<ChatbotConfig>): Promise<ChatbotConfig> {
+  const res = await fetch(`${API_BASE}/chatbot/config`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(updates),
+  });
+  if (!res.ok) throw new Error('Failed to update chatbot configuration');
+  return res.json();
+}
+
+export async function clearChatbotHistory(sessionId: string, caseId?: string): Promise<void> {
+  await fetch(`${API_BASE}/chatbot/clear-history`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ session_id: sessionId, case_id: caseId }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// PDF UPLOAD & INGESTION API
+// ---------------------------------------------------------------------------
+
+export async function uploadCasePdf(file: File, titleOverride?: string) {
+  const formData = new FormData();
+  formData.append('file', file);
+  if (titleOverride && titleOverride.trim()) {
+    formData.append('title_override', titleOverride.trim());
+  }
+  const res = await fetch(`${API_BASE}/cases/upload-pdf`, {
+    method: 'POST',
+    body: formData,
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Upload failed (${res.status}): ${errText}`);
+  }
+  return res.json();
+}
+

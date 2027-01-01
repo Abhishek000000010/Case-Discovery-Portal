@@ -35,6 +35,11 @@ class CaseEntityGraphProvider(ABC):
         """
         pass
 
+    @abstractmethod
+    def get_raw_case(self, case_id: str) -> Optional[Dict[str, Any]]:
+        """Return the raw structured case dictionary if available."""
+        pass
+
 
 class JsonSyntheticCaseEntityGraphProvider(CaseEntityGraphProvider):
     """
@@ -53,6 +58,20 @@ class JsonSyntheticCaseEntityGraphProvider(CaseEntityGraphProvider):
             self._dataset = json.load(f)
         for c in self._dataset.get("cases", []):
             self._cases_by_id[c["case_id"]] = c
+
+    def get_raw_case(self, case_id: str) -> Optional[Dict[str, Any]]:
+        if case_id in self._cases_by_id:
+            return self._cases_by_id[case_id]
+        if case_id.startswith("CASE-"):
+            alt = "DETAIL-" + case_id
+            if alt in self._cases_by_id:
+                return self._cases_by_id[alt]
+        if case_id.startswith("DETAIL-CASE-"):
+            alt = case_id.replace("DETAIL-", "")
+            if alt in self._cases_by_id:
+                return self._cases_by_id[alt]
+        return None
+
 
     def get_cases(self) -> List[IntelligenceCaseSummary]:
         summaries: List[IntelligenceCaseSummary] = []
@@ -698,5 +717,159 @@ class JsonSyntheticCaseEntityGraphProvider(CaseEntityGraphProvider):
         )
 
 
-# Singleton provider instance
-intelligence_provider = JsonSyntheticCaseEntityGraphProvider()
+class RealJudgmentEntityGraphProvider(CaseEntityGraphProvider):
+    """
+    CaseEntityGraphProvider backed by real extracted Supreme Court criminal
+    judgment PDFs in data/real/extracted_criminal_cases.json.
+    """
+
+    def __init__(self, file_path=None):
+        from pathlib import Path
+        self.file_path = file_path or (
+            Path(__file__).resolve().parent.parent.parent.parent
+            / "data"
+            / "real"
+            / "extracted_criminal_cases.json"
+        )
+        self._records: List[Dict[str, Any]] = []
+        self._by_id: Dict[str, Dict[str, Any]] = {}
+        self._load()
+
+    def _load(self) -> None:
+        if not self.file_path.exists():
+            return
+        with open(self.file_path, "r", encoding="utf-8") as f:
+            self._records = json.load(f)
+        self._by_id = {r["case_id"]: r for r in self._records if r.get("case_id")}
+
+    def get_raw_case(self, case_id: str) -> Optional[Dict[str, Any]]:
+        self._load()
+        return self._by_id.get(case_id)
+
+    def _build_summary(self, r: Dict[str, Any]) -> IntelligenceCaseSummary:
+        weapons = r.get("weapons_mentioned") or []
+        sections = r.get("sections_cited") or []
+        dates = r.get("dates_mentioned") or []
+        persons_count = int(bool(r.get("accused_or_appellant"))) + int(bool(r.get("respondent")))
+        counts = EntityCounts(
+            persons=persons_count,
+            locations=1 if r.get("location_state") else 0,
+            weapons=len(weapons),
+            vehicles=0,
+            objects=0,
+            events=len(dates[:4]),
+            evidence=len(sections[:6]),
+        )
+        crime_type_primary = (r.get("case_type") or "Criminal Matter").split(",")[0].strip()
+        ct_low = crime_type_primary.lower()
+        if any(k in ct_low for k in ["murder", "homicide", "sexual", "dacoity"]):
+            severity = "Critical"
+        elif any(k in ct_low for k in ["attempt", "robbery", "kidnapping", "assault", "hurt"]):
+            severity = "High"
+        else:
+            severity = "Medium"
+        return IntelligenceCaseSummary(
+            case_id=r["case_id"],
+            crime_type=crime_type_primary,
+            status=r.get("disposal_nature") or "Decided",
+            severity=severity,
+            reported_date=r.get("decision_date") or "",
+            incident_date=(r.get("dates_mentioned") or [None])[0],
+            location=r.get("location_state") or "India",
+            summary=r.get("summary") or "",
+            counts=counts,
+            is_synthetic_demo=False,
+            demo_disclaimer="",
+        )
+
+    def get_cases(self) -> List[IntelligenceCaseSummary]:
+        self._load()
+        return [self._build_summary(r) for r in self._records]
+
+    def get_case_graph(
+        self, case_id: str, depth: str = "full"
+    ) -> Optional[CaseIntelligenceGraphResponse]:
+        self._load()
+        r = self._by_id.get(case_id)
+        if not r:
+            return None
+
+        case_summary = self._build_summary(r)
+        nodes: List[CaseEntityNode] = []
+        edges: List[CaseEntityEdge] = []
+        timeline: List[TimelineEvent] = []
+
+        root_id = f"CASE:{case_id}"
+        nodes.append(
+            CaseEntityNode(
+                id=root_id,
+                type="CASE",
+                label=r.get("title") or case_id,
+                sublabel=case_summary.crime_type,
+                depth=0,
+                properties={
+                    "case_id": case_id,
+                    "case_number": r.get("case_number"),
+                    "decision_date": r.get("decision_date"),
+                    "disposal_nature": r.get("disposal_nature"),
+                    "summary": r.get("summary"),
+                },
+            )
+        )
+
+        # Persons
+        accused = r.get("accused_or_appellant")
+        if accused:
+            pid = f"PERSON:{case_id}:accused"
+            nodes.append(CaseEntityNode(id=pid, type="PERSON", label=accused, sublabel="Accused / Appellant", role="accused", depth=1, properties={"role": "Accused / Appellant"}))
+            edges.append(CaseEntityEdge(id=f"e:{root_id}:{pid}", source=root_id, target=pid, relationship_type="involves_accused", label="Accused / Appellant", relationship_mode="explicit", explanation="Extracted from judgment header as appellant/accused."))
+
+        respondent = r.get("respondent")
+        if respondent:
+            pid = f"PERSON:{case_id}:respondent"
+            nodes.append(CaseEntityNode(id=pid, type="PERSON", label=respondent, sublabel="Respondent", role="respondent", depth=1, properties={"role": "Respondent / State"}))
+            edges.append(CaseEntityEdge(id=f"e:{root_id}:{pid}", source=root_id, target=pid, relationship_type="involves_respondent", label="Respondent", relationship_mode="explicit", explanation="Extracted from judgment header as respondent."))
+
+        # Location
+        state = r.get("location_state")
+        if state:
+            lid = f"LOC:{case_id}:{state}"
+            nodes.append(CaseEntityNode(id=lid, type="LOCATION", label=state, sublabel="State Jurisdiction", depth=1, properties={"state": state}))
+            edges.append(CaseEntityEdge(id=f"e:{root_id}:{lid}", source=root_id, target=lid, relationship_type="occurred_in", label="Jurisdiction / State", relationship_mode="explicit", explanation="Identified state jurisdiction in judgment text."))
+
+        # Weapons
+        for i, w in enumerate(r.get("weapons_mentioned") or []):
+            wid = f"WEAPON:{case_id}:{i}"
+            nodes.append(CaseEntityNode(id=wid, type="WEAPON", label=w.title(), sublabel="Weapon Mentioned", depth=1, properties={"weapon": w}))
+            edges.append(CaseEntityEdge(id=f"e:{root_id}:{wid}", source=root_id, target=wid, relationship_type="weapon_mentioned", label="Weapon", relationship_mode="explicit", explanation=f"Weapon '{w}' mentioned in judgment PDF text."))
+
+        # Evidence / Sections cited
+        for i, sec in enumerate((r.get("sections_cited") or [])[:6]):
+            eid = f"EVIDENCE:{case_id}:sec_{sec}"
+            nodes.append(CaseEntityNode(id=eid, type="EVIDENCE", label=f"Section {sec}", sublabel="Statutory Section", depth=1, properties={"section": sec}))
+            edges.append(CaseEntityEdge(id=f"e:{root_id}:{eid}", source=root_id, target=eid, relationship_type="cites_section", label=f"Sec. {sec}", relationship_mode="explicit", explanation=f"Statutory section {sec} cited in the judgment."))
+
+        # Timeline events from dates mentioned
+        for i, dt in enumerate((r.get("dates_mentioned") or [])[:4]):
+            ev_id = f"EVENT:{case_id}:{i}"
+            nodes.append(CaseEntityNode(id=ev_id, type="EVENT", label=dt, sublabel="Referenced Date", depth=1, properties={"timestamp": dt}))
+            edges.append(CaseEntityEdge(id=f"e:{root_id}:{ev_id}", source=root_id, target=ev_id, relationship_type="references_date", label="Date", relationship_mode="derived", explanation=f"Date {dt} referenced in the judgment."))
+            timeline.append(TimelineEvent(event_id=ev_id, type="DATE_REFERENCED", timestamp=dt, time_display="N/A", date_display=dt, title=f"Date Referenced: {dt}", description=f"Date referenced in {case_id}: {dt}"))
+
+        return CaseIntelligenceGraphResponse(
+            case=case_summary,
+            nodes=nodes,
+            edges=edges,
+            timeline=timeline,
+        )
+
+
+import os
+from pathlib import Path as _Path
+
+_use_judgments = os.getenv("USE_JUDGMENTS_DATASET", "true").strip().lower() in ("true", "1", "yes")
+_judgments_file = _Path(__file__).resolve().parent.parent.parent.parent / "data" / "real" / "extracted_criminal_cases.json"
+if _use_judgments and _judgments_file.exists():
+    intelligence_provider = RealJudgmentEntityGraphProvider(_judgments_file)
+else:
+    intelligence_provider = JsonSyntheticCaseEntityGraphProvider()

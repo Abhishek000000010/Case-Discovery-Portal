@@ -7,6 +7,7 @@ class SourceInfo(BaseModel):
     source_file: str = "crime_dataset_india.csv"
     source_report_number: int
     data_type: str = "public_dataset_record"
+    source_url: Optional[str] = None
 
 
 class IncidentInfo(BaseModel):

@@ -8,10 +8,14 @@ import {
   CheckCircle2,
   ShieldCheck,
   Fingerprint,
+  Bot,
+  Sparkles,
+  UploadCloud,
 } from 'lucide-react';
 
 export type NavTab =
   | 'dashboard'
+  | 'upload'
   | 'cases'
   | 'case-detail'
   | 'graph'
@@ -32,6 +36,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
 }) => {
   const navItems = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'upload', label: 'Upload Report (PDF)', icon: UploadCloud },
+    {
+      id: 'case-detail',
+      label: 'Case AI Assistant',
+      icon: Bot,
+      isHighlight: true,
+      badge: 'Live AI',
+    },
     { id: 'cases', label: 'Cases Repository', icon: FolderGit2 },
     { id: 'graph', label: 'Graph Explorer', icon: Share2 },
     { id: 'intelligence-graph', label: 'Case Intelligence', icon: Fingerprint },
@@ -105,6 +117,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = currentTab === item.id;
+          const isHighlight = (item as any).isHighlight;
+          const badge = (item as any).badge;
           return (
             <button
               key={item.id}
@@ -112,13 +126,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '12px',
+                justifyContent: 'space-between',
                 padding: '9px 12px',
                 borderRadius: '6px',
-                border: 'none',
-                backgroundColor: isActive ? '#f0f9ff' : 'transparent',
-                color: isActive ? '#0284c7' : 'var(--text-secondary)',
-                fontWeight: isActive ? 600 : 500,
+                border: isHighlight && !isActive ? '1px dashed #bae6fd' : 'none',
+                backgroundColor: isActive
+                  ? '#f0f9ff'
+                  : isHighlight
+                  ? '#f8fafc'
+                  : 'transparent',
+                color: isActive
+                  ? '#0284c7'
+                  : isHighlight
+                  ? '#0369a1'
+                  : 'var(--text-secondary)',
+                fontWeight: isActive || isHighlight ? 600 : 500,
                 fontSize: '13px',
                 cursor: 'pointer',
                 textAlign: 'left',
@@ -126,8 +148,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 transition: 'background-color 0.15s, color 0.15s',
               }}
             >
-              <Icon size={16} color={isActive ? '#0284c7' : 'var(--text-muted)'} />
-              <span>{item.label}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <Icon size={16} color={isActive ? '#0284c7' : isHighlight ? '#0284c7' : 'var(--text-muted)'} />
+                <span>{item.label}</span>
+              </div>
+              {badge && (
+                <span style={{
+                  fontSize: '10px',
+                  fontWeight: 700,
+                  padding: '2px 6px',
+                  borderRadius: '10px',
+                  backgroundColor: '#0284c7',
+                  color: '#ffffff',
+                  letterSpacing: '0.3px',
+                }}>
+                  {badge}
+                </span>
+              )}
             </button>
           );
         })}

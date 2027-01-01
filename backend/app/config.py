@@ -81,3 +81,74 @@ def get_synthetic_dataset_path() -> Path:
     raise FileNotFoundError(
         f"Could not find synthetic dataset indian_detailed_case_entity_dataset.json at {SYNTHETIC_DATASET_PATH} or {ROOT_SYNTHETIC_DATASET_PATH}."
     )
+
+
+def load_env_file():
+    """Load key-value pairs from .env into os.environ if present."""
+    env_path = BASE_DIR / ".env"
+    if env_path.exists():
+        try:
+            with open(env_path, "r", encoding="utf-8") as f:
+                for line in f:
+                    line = line.strip()
+                    if not line or line.startswith("#") or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    k = k.strip()
+                    v = v.strip().strip("'\"")
+                    if k and k not in os.environ:
+                        os.environ[k] = v
+        except Exception:
+            pass
+
+
+load_env_file()
+
+
+class ChatbotConfig:
+    """Runtime configuration for Primary LLM and Local Ollama Fallback."""
+
+    def __init__(self):
+        self.primary_llm_enabled: bool = (
+            os.environ.get("PRIMARY_LLM_ENABLED", "true").strip().lower() in ("true", "1", "yes")
+        )
+        self.primary_llm_provider: str = os.environ.get("PRIMARY_LLM_PROVIDER", "gemini").strip().lower()
+        self.primary_llm_api_key: str = os.environ.get(
+            "PRIMARY_LLM_API_KEY",
+            os.environ.get("GEMINI_API_KEY", os.environ.get("OPENAI_API_KEY", "")),
+        ).strip()
+        self.primary_llm_model: str = os.environ.get("PRIMARY_LLM_MODEL", "gemini-2.5-flash").strip()
+        self.primary_llm_base_url: str = os.environ.get("PRIMARY_LLM_BASE_URL", "").strip()
+
+        self.ollama_enabled: bool = (
+            os.environ.get("OLLAMA_ENABLED", "true").strip().lower() in ("true", "1", "yes")
+        )
+        raw_ollama_url = os.environ.get("OLLAMA_BASE_URL", "http://127.0.0.1:11434").strip().rstrip("/")
+        if "localhost" in raw_ollama_url:
+            raw_ollama_url = raw_ollama_url.replace("localhost", "127.0.0.1")
+        self.ollama_base_url: str = raw_ollama_url
+        self.ollama_model: str = os.environ.get("OLLAMA_MODEL", "llama3").strip()
+        try:
+            timeout_val = float(os.environ.get("OLLAMA_TIMEOUT", "60.0"))
+            if timeout_val > 1000:
+                timeout_val = timeout_val / 1000.0
+            self.ollama_timeout: float = timeout_val
+        except ValueError:
+            self.ollama_timeout = 60.0
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "primary_llm_enabled": self.primary_llm_enabled,
+            "primary_llm_provider": self.primary_llm_provider,
+            "primary_llm_model": self.primary_llm_model,
+            "has_primary_api_key": bool(self.primary_llm_api_key),
+            "primary_llm_base_url": self.primary_llm_base_url,
+            "ollama_enabled": self.ollama_enabled,
+            "ollama_base_url": self.ollama_base_url,
+            "ollama_model": self.ollama_model,
+            "ollama_timeout": self.ollama_timeout,
+        }
+
+
+chatbot_config = ChatbotConfig()
+

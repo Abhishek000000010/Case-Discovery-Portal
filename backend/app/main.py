@@ -9,6 +9,8 @@ from backend.app.api.routes_entities import router as entities_router
 from backend.app.api.routes_analysis import router as analysis_router
 from backend.app.api.routes_relationships import router as relationships_router
 from backend.app.api.routes_intelligence_graph import router as intelligence_graph_router
+from backend.app.api.routes_chatbot import router as chatbot_router
+from backend.app.api.routes_upload import router as upload_router
 
 
 @asynccontextmanager
@@ -43,6 +45,8 @@ app.include_router(search_router)
 app.include_router(entities_router)
 app.include_router(analysis_router)
 app.include_router(relationships_router)
+app.include_router(chatbot_router)
+app.include_router(upload_router)
 
 
 @app.get("/api/health", tags=["System"])

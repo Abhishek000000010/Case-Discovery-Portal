@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, RotateCw, Activity, X, Building2, ShieldAlert, Wrench, FileText, User, MapPin, Car } from 'lucide-react';
+import { Search, RotateCw, Activity, X, Building2, ShieldAlert, Wrench, FileText, User, MapPin, Car, Bot } from 'lucide-react';
 import { fetchGlobalSearch, rebuildRelationships } from '../services/api';
 
 interface TopBarProps {
@@ -322,7 +322,31 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {/* Right Actions */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <button
+          onClick={() => onNavigate('case-detail')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            backgroundColor: '#0284c7',
+            border: 'none',
+            borderRadius: '20px',
+            padding: '8px 16px',
+            fontSize: '13px',
+            fontWeight: 700,
+            color: '#ffffff',
+            cursor: 'pointer',
+            transition: 'all 0.2s',
+            boxShadow: '0 2px 4px rgba(2, 132, 199, 0.25)',
+          }}
+          onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#0369a1')}
+          onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = '#0284c7')}
+        >
+          <Bot size={16} />
+          <span>Case AI Assistant</span>
+        </button>
+
         <button
           onClick={handleRebuild}
           disabled={isRebuilding}

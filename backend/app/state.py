@@ -11,7 +11,8 @@ from backend.app.config import (
 from backend.app.models.case_models import CaseModel
 from backend.app.models.entity_models import EntityListResponse
 from backend.app.models.relationship_models import CaseCluster, CasePattern, RelationshipExplanation
-from backend.app.services.data_loader import IndianCrimeJsonProvider
+import os
+from backend.app.services.data_loader import IndianCrimeJsonProvider, JudgmentCasesProvider
 from backend.app.services.data_normalizer import DataNormalizer
 from backend.app.services.relationship_engine import RelationshipEngine
 from backend.app.services.semantic_similarity import SemanticSimilarityService
@@ -30,7 +31,13 @@ class AppState:
 
     def __init__(self):
         self.config = load_relationship_config()
-        self.provider = IndianCrimeJsonProvider()
+        judgments_path = Path(__file__).resolve().parent.parent.parent / "data" / "real" / "extracted_criminal_cases.json"
+        use_judgments = os.getenv("USE_JUDGMENTS_DATASET", "true").strip().lower() in ("true", "1", "yes")
+        if use_judgments and judgments_path.exists():
+            print(f"[PORTAL STARTUP] Using real Supreme Court PDF judgments dataset: {judgments_path}")
+            self.provider = JudgmentCasesProvider(judgments_path)
+        else:
+            self.provider = IndianCrimeJsonProvider()
         self.cases: List[CaseModel] = []
         self.case_map: Dict[str, CaseModel] = {}
         self.entities: EntityListResponse = EntityListResponse()
@@ -44,14 +51,21 @@ class AppState:
         self.analytics: Dict[str, Any] = {}
 
     def initialize(self, force_recompute: bool = False):
-        print("[PORTAL STARTUP] Loading 40,160 real Indian Crime incident records...")
+        if self.cases and not force_recompute:
+            return
+        import gc
+        print("[PORTAL STARTUP] Loading real Indian Crime incident records...")
         raw_cases = self.provider.load_cases()
         self.cases = DataNormalizer.normalize_all(raw_cases)
+        del raw_cases
+        gc.collect()
+
         self.case_map = {c.case_id: c for c in self.cases}
         self.entities = self.provider.load_entities()
 
         print("[PORTAL STARTUP] Fitting narrative semantic TF-IDF profile model...")
         self.semantic_service.fit_corpus(self.cases)
+        gc.collect()
 
         print("[PORTAL STARTUP] Indexing corpus into Relationship Intelligence Engine...")
         self.engine = RelationshipEngine(self.config, self.semantic_service)
@@ -60,18 +74,43 @@ class AppState:
         print("[PORTAL STARTUP] Initializing multi-entity knowledge graph structure...")
         self.graph_service.initialize(self.cases, self.entities)
 
-        print("[PORTAL STARTUP] Mining recurrent incident patterns and clusters...")
-        self.patterns = ClusteringService.get_recurrent_patterns(self.cases, limit=30)
+        print("[PORTAL STARTUP] Loading or mining recurrent incident patterns and anomalies...")
+        if DERIVED_PATTERNS_PATH.exists() and not force_recompute:
+            try:
+                with open(DERIVED_PATTERNS_PATH, "r", encoding="utf-8") as f:
+                    self.patterns = [CasePattern(**p) for p in json.load(f)]
+            except Exception:
+                self.patterns = ClusteringService.get_recurrent_patterns(self.cases, limit=30)
+        else:
+            self.patterns = ClusteringService.get_recurrent_patterns(self.cases, limit=30)
+
         self.clusters = ClusteringService.cluster_cases(self.cases, limit=15)
 
-        print("[PORTAL STARTUP] Computing investigative statistical anomalies...")
-        self.anomalies = AnomalyService.get_all_anomalies(self.cases)
+        if DERIVED_ANOMALIES_PATH.exists() and not force_recompute:
+            try:
+                with open(DERIVED_ANOMALIES_PATH, "r", encoding="utf-8") as f:
+                    self.anomalies = json.load(f)
+            except Exception:
+                self.anomalies = AnomalyService.get_all_anomalies(self.cases)
+        else:
+            self.anomalies = AnomalyService.get_all_anomalies(self.cases)
 
         print("[PORTAL STARTUP] Calculating global analytics & dimension distributions...")
-        self.stats = AnalysisService.get_summary_stats(
-            self.cases, self.entities, anomalies_count=len(self.anomalies)
-        )
+        if DERIVED_STATS_PATH.exists() and not force_recompute:
+            try:
+                with open(DERIVED_STATS_PATH, "r", encoding="utf-8") as f:
+                    self.stats = json.load(f)
+            except Exception:
+                self.stats = AnalysisService.get_summary_stats(
+                    self.cases, self.entities, anomalies_count=len(self.anomalies)
+                )
+        else:
+            self.stats = AnalysisService.get_summary_stats(
+                self.cases, self.entities, anomalies_count=len(self.anomalies)
+            )
+
         self.analytics = AnalysisService.get_analytics_breakdown(self.cases)
+        gc.collect()
 
         # Warm up top relationships cache for first few cases
         print("[PORTAL STARTUP] Pre-warming cache for initial case queries...")

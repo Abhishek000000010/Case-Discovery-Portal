@@ -7,3 +7,7 @@ python-dateutil
 httpx
 pytest
 rapidfuzz
+pymupdf
+python-multipart
+requests
+cloudinary

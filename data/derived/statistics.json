@@ -1,28 +1,28 @@
 {
-  "total_cases": 40160,
+  "total_cases": 738,
   "total_cities": 29,
-  "total_crime_types": 21,
-  "total_crime_codes": 500,
-  "total_crime_domains": 4,
-  "total_weapons": 6,
-  "cases_closed": 20062,
-  "open_cases": 20098,
-  "closure_rate_percent": 50.0,
+  "total_crime_types": 18,
+  "total_crime_codes": 0,
+  "total_crime_domains": 5,
+  "total_weapons": 27,
+  "cases_closed": 738,
+  "open_cases": 0,
+  "closure_rate_percent": 100.0,
   "most_common_crime": {
-    "name": "BURGLARY",
-    "count": 1980
+    "name": "Murder",
+    "count": 296
   },
   "most_active_city": {
-    "name": "Delhi",
-    "count": 5400
+    "name": "India",
+    "count": 227
   },
   "highest_crime_month": {
-    "name": "March",
-    "count": 3727
+    "name": "None",
+    "count": 0
   },
-  "average_closure_duration_days": 88.1,
-  "average_report_delay_hours": 24.1,
-  "potential_anomalies_count": 32,
+  "average_closure_duration_days": 0.0,
+  "average_report_delay_hours": 0.0,
+  "potential_anomalies_count": 0,
   "provenance": {
     "dataset": "Indian Crimes Dataset",
     "source_file": "crime_dataset_india.csv",
